@@ -1,6 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../providers/inbox_provider.dart';
+import '../../providers/note_provider.dart';
+import '../../providers/reminder_provider.dart';
 import 'inbox_view.dart';
 import 'notes_view.dart';
 import 'reminders_view.dart';
@@ -18,9 +22,14 @@ class _VaultScreenState extends State<VaultScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final inboxCount = context.watch<InboxProvider>().activeItems.length;
+    final notesCount = context.watch<NoteProvider>().notes.length;
+    final remCount = context.watch<ReminderProvider>().reminders.length;
+
     return Scaffold(
-      backgroundColor: AppColors.bgDeep,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -29,31 +38,31 @@ class _VaultScreenState extends State<VaultScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SystemLabel('[ KNOWLEDGE VAULT ]', fontSize: 13),
+                  const PageHeader(
+                    eyebrow: 'CAPTURE & REFERENCE',
+                    title: 'Knowledge Vault',
+                  ),
                   const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: AppColors.bgSecondary,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
-                    ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
                         _SegmentBtn(
-                          label: 'Inbox',
+                          label: 'Inbox ($inboxCount)',
                           icon: Icons.bolt_rounded,
                           selected: _index == 0,
                           onTap: () => setState(() => _index = 0),
                         ),
+                        const SizedBox(width: 8),
                         _SegmentBtn(
-                          label: 'Notes',
+                          label: 'Notes ($notesCount)',
                           icon: Icons.sticky_note_2_outlined,
                           selected: _index == 1,
                           onTap: () => setState(() => _index = 1),
                         ),
+                        const SizedBox(width: 8),
                         _SegmentBtn(
-                          label: 'Reminders',
+                          label: 'Reminders ($remCount)',
                           icon: Icons.push_pin_outlined,
                           selected: _index == 2,
                           onTap: () => setState(() => _index = 2),
@@ -96,38 +105,37 @@ class _SegmentBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.primarySoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-            border: selected
-                ? Border.all(color: AppColors.primary.withAlpha(90))
-                : null,
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primarySoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected ? AppColors.primary.withAlpha(110) : AppColors.border,
+            width: 0.8,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 15,
-                color: selected ? AppColors.primary : AppColors.textMuted,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: selected ? AppColors.primary : AppColors.textMuted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? AppColors.primary : AppColors.textSecondary,
               ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? AppColors.primary : AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

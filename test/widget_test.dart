@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:solo_leveling_system/data/models/quest.dart';
 import 'package:solo_leveling_system/data/models/inbox_item.dart';
 import 'package:solo_leveling_system/data/models/habit.dart';
+import 'package:solo_leveling_system/data/services/sample_data_factory.dart';
 
 void main() {
   test('Quest JSON & txt export preserve core fields', () {
@@ -26,5 +27,16 @@ void main() {
       lastPenaltyDate: yesterday,
     );
     expect(h.wasPenalizedForDay(yesterday), true);
+  });
+
+  test('SampleDataFactory generates 5 rows per module with sample_ prefix', () {
+    final bundle = SampleDataFactory.create();
+    expect(bundle.quests.length, 5);
+    expect(bundle.habits.length, 5);
+    expect(bundle.todos.length, 5);
+    expect(bundle.notes.length, 5);
+    expect(bundle.reminders.length, 5);
+    expect(bundle.inbox.length, 5);
+    expect(bundle.quests.every((q) => SampleDataFactory.isSampleId(q.id)), true);
   });
 }

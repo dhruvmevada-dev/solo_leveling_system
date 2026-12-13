@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import '../core/theme/app_theme.dart';
 import '../data/models/reminder.dart';
 import '../data/services/csv_storage_service.dart';
 
@@ -23,10 +22,6 @@ class ReminderProvider extends ChangeNotifier {
     notifyListeners();
     await _storage.init();
     _reminders = await _storage.loadReminders();
-    if (_reminders.isEmpty) {
-      _reminders = _defaults();
-      await _storage.saveReminders(_reminders);
-    }
     _isLoading = false;
     notifyListeners();
   }
@@ -66,22 +61,4 @@ class ReminderProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
-
-  List<Reminder> _defaults() => [
-        Reminder(
-          title: 'Drink water before coffee',
-          note: 'Keep a glass ready in the morning.',
-          category: ReminderCategory.health,
-          emoji: '💧',
-          isPinned: true,
-          color: AppColors.primary,
-        ),
-        Reminder(
-          title: 'Review weekly goals on Sunday',
-          note: 'Check completed quests, streaks, and clear your Inbox.',
-          category: ReminderCategory.productivity,
-          emoji: '📌',
-          color: AppColors.success,
-        ),
-      ];
 }

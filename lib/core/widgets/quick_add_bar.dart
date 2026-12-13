@@ -1,7 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// Fast single-field capture bar used in Todos and Inbox/Quickies.
+/// Minimal inline quick-add input bar.
 class QuickAddBar extends StatefulWidget {
   final String hintText;
   final ValueChanged<String> onSubmit;
@@ -43,25 +43,25 @@ class _QuickAddBarState extends State<QuickAddBar> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: AppColors.bgCard,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: _hasText ? AppColors.primary.withAlpha(140) : AppColors.border,
+          color: _hasText ? AppColors.primary : AppColors.border,
+          width: 0.8,
         ),
       ),
       child: Row(
         children: [
           if (widget.leadingIcon != null) ...[
             const SizedBox(width: 8),
-            Icon(widget.leadingIcon, size: 18, color: AppColors.textMuted),
+            Icon(widget.leadingIcon, size: 17, color: AppColors.textMuted),
           ],
           Expanded(
             child: TextField(
               controller: _controller,
-              style:
-                  const TextStyle(color: AppColors.textPrimary, fontSize: 13.5),
+              style: const TextStyle(color: AppColors.textPrimary, fontSize: 13.5),
               textInputAction: TextInputAction.send,
               onChanged: (v) => setState(() => _hasText = v.trim().isNotEmpty),
               onSubmitted: (_) => _handleSubmit(),
@@ -85,22 +85,14 @@ class _QuickAddBarState extends State<QuickAddBar> {
               onPressed: widget.onExpand,
               visualDensity: VisualDensity.compact,
             ),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            margin: const EdgeInsets.only(right: 2),
-            decoration: BoxDecoration(
-              color: _hasText ? AppColors.primary : AppColors.bgElevated,
-              borderRadius: BorderRadius.circular(10),
+          IconButton(
+            icon: Icon(
+              Icons.arrow_upward_rounded,
+              size: 18,
+              color: _hasText ? AppColors.primary : AppColors.textMuted,
             ),
-            child: IconButton(
-              icon: Icon(
-                Icons.arrow_upward_rounded,
-                size: 18,
-                color: _hasText ? Colors.white : AppColors.textMuted,
-              ),
-              onPressed: _hasText ? _handleSubmit : null,
-              visualDensity: VisualDensity.compact,
-            ),
+            onPressed: _hasText ? _handleSubmit : null,
+            visualDensity: VisualDensity.compact,
           ),
         ],
       ),

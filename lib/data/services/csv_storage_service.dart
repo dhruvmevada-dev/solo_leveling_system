@@ -12,6 +12,7 @@ import '../models/reminder.dart';
 import '../models/todo_item.dart';
 import '../models/note_item.dart';
 import '../models/inbox_item.dart';
+import 'sample_data_factory.dart';
 
 class MigrationSummary {
   final bool didMigrate;
@@ -99,6 +100,7 @@ class CsvStorageService {
   List<TodoItem> _todos = [];
   List<NoteItem> _notes = [];
   List<InboxItem> _inbox = [];
+  bool _sampleHandled = false;
 
   MigrationSummary _migrationSummary = const MigrationSummary();
   MigrationSummary get migrationSummary => _migrationSummary;
@@ -116,12 +118,21 @@ class CsvStorageService {
       _parseCsvIntoMemory(raw);
       final hasLegacy = await _checkHasLegacyPrefs();
       _migrationSummary = MigrationSummary(hasLegacyPrefsRemaining: hasLegacy);
+      if (!_sampleHandled && _isAllEmpty) {
+        _applySampleData();
+        await _flushToCsv();
+      }
     } else {
       // First run with CSV engine: check for existing SharedPreferences data!
       final migrated = await _tryMigrateFromSharedPreferences();
       if (!migrated) {
-        // Optional seed from assets/data/solo_system_data.csv
         await _tryLoadAssetSeed();
+        if (!_sampleHandled && _isAllEmpty) {
+          _applySampleData();
+        }
+        await _flushToCsv();
+      } else {
+        _sampleHandled = true;
         await _flushToCsv();
       }
     }
@@ -244,6 +255,69 @@ class CsvStorageService {
     }
   }
 
+  bool get _isAllEmpty =>
+      _quests.isEmpty &&
+      _habits.isEmpty &&
+      _reminders.isEmpty &&
+      _todos.isEmpty &&
+      _notes.isEmpty &&
+      _inbox.isEmpty;
+
+  bool get hasSampleData =>
+      _quests.any((e) => SampleDataFactory.isSampleId(e.id)) ||
+      _habits.any((e) => SampleDataFactory.isSampleId(e.id)) ||
+      _reminders.any((e) => SampleDataFactory.isSampleId(e.id)) ||
+      _todos.any((e) => SampleDataFactory.isSampleId(e.id)) ||
+      _notes.any((e) => SampleDataFactory.isSampleId(e.id)) ||
+      _inbox.any((e) => SampleDataFactory.isSampleId(e.id));
+
+  int get sampleDataCount =>
+      _quests.where((e) => SampleDataFactory.isSampleId(e.id)).length +
+      _habits.where((e) => SampleDataFactory.isSampleId(e.id)).length +
+      _reminders.where((e) => SampleDataFactory.isSampleId(e.id)).length +
+      _todos.where((e) => SampleDataFactory.isSampleId(e.id)).length +
+      _notes.where((e) => SampleDataFactory.isSampleId(e.id)).length +
+      _inbox.where((e) => SampleDataFactory.isSampleId(e.id)).length;
+
+  void _applySampleData() {
+    final bundle = SampleDataFactory.create();
+    _hunter ??= bundle.hunter;
+    final existingQuestIds = _quests.map((e) => e.id).toSet();
+    final existingHabitIds = _habits.map((e) => e.id).toSet();
+    final existingRemIds = _reminders.map((e) => e.id).toSet();
+    final existingTodoIds = _todos.map((e) => e.id).toSet();
+    final existingNoteIds = _notes.map((e) => e.id).toSet();
+    final existingInboxIds = _inbox.map((e) => e.id).toSet();
+
+    _quests.addAll(bundle.quests.where((e) => !existingQuestIds.contains(e.id)));
+    _habits.addAll(bundle.habits.where((e) => !existingHabitIds.contains(e.id)));
+    _reminders.addAll(bundle.reminders.where((e) => !existingRemIds.contains(e.id)));
+    _todos.addAll(bundle.todos.where((e) => !existingTodoIds.contains(e.id)));
+    _notes.addAll(bundle.notes.where((e) => !existingNoteIds.contains(e.id)));
+    _inbox.addAll(bundle.inbox.where((e) => !existingInboxIds.contains(e.id)));
+    _sampleHandled = true;
+  }
+
+  Future<void> loadSampleData() async {
+    await init();
+    _applySampleData();
+    await _flushToCsv();
+  }
+
+  Future<int> deleteSampleData() async {
+    await init();
+    final removed = sampleDataCount;
+    _quests.removeWhere((e) => SampleDataFactory.isSampleId(e.id));
+    _habits.removeWhere((e) => SampleDataFactory.isSampleId(e.id));
+    _reminders.removeWhere((e) => SampleDataFactory.isSampleId(e.id));
+    _todos.removeWhere((e) => SampleDataFactory.isSampleId(e.id));
+    _notes.removeWhere((e) => SampleDataFactory.isSampleId(e.id));
+    _inbox.removeWhere((e) => SampleDataFactory.isSampleId(e.id));
+    _sampleHandled = true;
+    await _flushToCsv();
+    return removed;
+  }
+
   void _parseCsvIntoMemory(String raw) {
     _hunter = null;
     _quests = [];
@@ -252,6 +326,7 @@ class CsvStorageService {
     _todos = [];
     _notes = [];
     _inbox = [];
+    _sampleHandled = false;
 
     if (raw.trim().isEmpty) return;
 
@@ -288,6 +363,10 @@ class CsvStorageService {
             _notes.add(NoteItem.fromJson(map));
           case 'inbox':
             _inbox.add(InboxItem.fromJson(map));
+          case 'meta':
+            if (row[1].toString().trim() == 'sample_handled') {
+              _sampleHandled = map['handled'] == true;
+            }
         }
       } catch (e) {
         debugPrint('Skipping malformed CSV row $i ($type): $e');
@@ -319,6 +398,9 @@ class CsvStorageService {
     }
     for (final item in _inbox) {
       rows.add(['inbox', item.id, item.createdAt.toIso8601String(), json.encode(item.toJson())]);
+    }
+    if (_sampleHandled) {
+      rows.add(['meta', 'sample_handled', now, json.encode({'handled': true})]);
     }
 
     final csvString = const ListToCsvConverter(eol: '\n').convert(rows);
@@ -448,6 +530,7 @@ class CsvStorageService {
     _todos = [];
     _notes = [];
     _inbox = [];
+    _sampleHandled = true;
     await _flushToCsv();
   }
 

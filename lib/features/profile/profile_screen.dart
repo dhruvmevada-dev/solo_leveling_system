@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -21,87 +21,79 @@ class ProfileScreen extends StatelessWidget {
         final hunter = provider.hunter;
         final rankColor = hunter.rank == HunterRank.s
             ? AppColors.gold
-            : hunter.rank == HunterRank.c
-                ? AppColors.success
-                : AppColors.primary;
+            : AppColors.primary;
 
         return Scaffold(
-          backgroundColor: AppColors.bgDeep,
+          backgroundColor: Colors.transparent,
           body: SafeArea(
+            bottom: false,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 80),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
               physics: const BouncingScrollPhysics(),
               children: [
                 // Top header actions
-                Row(
-                  children: [
-                    const SystemLabel('[ PROFILE ]', fontSize: 13),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: 'Ranks',
-                      icon: const Icon(Icons.military_tech_outlined,
-                          color: AppColors.textSecondary),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => RankProgressionScreen(
-                            currentRank: hunter.rank,
-                            currentLevel: hunter.level,
+                PageHeader(
+                  eyebrow: 'HUNTER STATUS',
+                  title: 'Profile',
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _CircleIconBtn(
+                        tooltip: 'Ranks',
+                        icon: Icons.emoji_events_outlined,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => RankProgressionScreen(
+                              currentRank: hunter.rank,
+                              currentLevel: hunter.level,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Settings & CSV Backup',
-                      icon: const Icon(Icons.settings_outlined,
-                          color: AppColors.textSecondary),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const SettingsScreen(),
+                      const SizedBox(width: 8),
+                      _CircleIconBtn(
+                        tooltip: 'Settings & CSV Backup',
+                        icon: Icons.settings_outlined,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SettingsScreen(),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 14),
 
-                // Hero card
+                // Hero card (clean, flat, minimal)
                 GlassCard(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
                       Row(
                         children: [
                           GestureDetector(
                             onTap: () => _pickAvatar(provider),
-                            child: Container(
-                              width: 66,
-                              height: 66,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.bgElevated,
-                                border: Border.all(color: rankColor, width: 2),
-                              ),
+                            child: CircleAvatar(
+                              radius: 30,
+                              backgroundColor: AppColors.bgElevated,
+                              backgroundImage: hunter.profileImagePath != null &&
+                                      File(hunter.profileImagePath!).existsSync()
+                                  ? FileImage(File(hunter.profileImagePath!))
+                                  : null,
                               child: hunter.profileImagePath != null &&
-                                      File(hunter.profileImagePath!)
-                                          .existsSync()
-                                  ? ClipOval(
-                                      child: Image.file(
-                                        File(hunter.profileImagePath!),
-                                        fit: BoxFit.cover,
-                                      ),
-                                    )
-                                  : Center(
-                                      child: Text(
-                                        hunter.name.isNotEmpty
-                                            ? hunter.name[0].toUpperCase()
-                                            : 'H',
-                                        style: TextStyle(
-                                          fontSize: 26,
-                                          fontWeight: FontWeight.w700,
-                                          color: rankColor,
-                                        ),
+                                      File(hunter.profileImagePath!).existsSync()
+                                  ? null
+                                  : Text(
+                                      hunter.name.isNotEmpty
+                                          ? hunter.name[0].toUpperCase()
+                                          : 'H',
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w700,
+                                        color: rankColor,
                                       ),
                                     ),
                             ),
@@ -112,30 +104,24 @@ class ProfileScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(hunter.name,
-                                    style: AppTextStyles.heading1),
+                                    style: AppTextStyles.heading1.copyWith(fontSize: 21)),
                                 if (hunter.title != null &&
                                     hunter.title!.isNotEmpty)
                                   Text(
                                     hunter.title!,
                                     style: AppTextStyles.caption.copyWith(
-                                      color: rankColor,
-                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                      fontSize: 12.5,
                                     ),
                                   ),
                                 const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    RankBadge(
-                                      rank: hunter.rankLabel,
-                                      color: rankColor,
-                                      fontSize: 10.5,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Level ${hunter.level}',
-                                      style: AppTextStyles.xpLabel,
-                                    ),
-                                  ],
+                                Text(
+                                  '${hunter.rankLabel}-RANK  •  Level ${hunter.level}',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
+                                  ),
                                 ),
                               ],
                             ),
@@ -148,32 +134,38 @@ class ProfileScreen extends StatelessWidget {
                         currentXp: hunter.currentXp,
                         maxXp: hunter.xpToNextLevel,
                       ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          _QuickTile(
-                            label: 'Streak',
-                            value: '${hunter.streakDays}d',
-                            color: AppColors.gold,
-                          ),
-                          const SizedBox(width: 8),
-                          _QuickTile(
-                            label: 'Quests',
-                            value: '${hunter.totalQuestsCompleted}',
-                            color: AppColors.success,
-                          ),
-                          const SizedBox(width: 8),
-                          _QuickTile(
-                            label: 'Penalties',
-                            value:
-                                '${hunter.totalPenaltiesCompleted}/${hunter.totalPenaltiesFaced}',
-                            color: AppColors.danger,
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ).animate().fadeIn(duration: 300.ms),
+
+                const SizedBox(height: 12),
+
+                // 3 KPI tiles (with glowing center Quests tile)
+                Row(
+                  children: [
+                    _QuickTile(
+                      icon: Icons.local_fire_department_rounded,
+                      label: 'Streak',
+                      value: '${hunter.streakDays}d',
+                      highlighted: false,
+                    ),
+                    const SizedBox(width: 10),
+                    _QuickTile(
+                      icon: Icons.shield_rounded,
+                      label: 'Quests',
+                      value: '${hunter.totalQuestsCompleted}',
+                      highlighted: true,
+                    ),
+                    const SizedBox(width: 10),
+                    _QuickTile(
+                      icon: Icons.warning_amber_rounded,
+                      label: 'Penalties',
+                      value:
+                          '${hunter.totalPenaltiesCompleted}/${hunter.totalPenaltiesFaced}',
+                      highlighted: false,
+                    ),
+                  ],
+                ),
 
                 const SizedBox(height: 14),
 
@@ -192,7 +184,7 @@ class ProfileScreen extends StatelessWidget {
                       StatBar(
                         label: 'Agility',
                         value: hunter.stats.agility,
-                        color: AppColors.success,
+                        color: AppColors.primaryBright,
                         icon: Icons.directions_run_rounded,
                       ),
                       StatBar(
@@ -204,13 +196,13 @@ class ProfileScreen extends StatelessWidget {
                       StatBar(
                         label: 'Endurance',
                         value: hunter.stats.endurance,
-                        color: AppColors.danger,
+                        color: AppColors.primaryBright,
                         icon: Icons.shield_outlined,
                       ),
                       StatBar(
                         label: 'Perception',
                         value: hunter.stats.perception,
-                        color: AppColors.gold,
+                        color: AppColors.primary,
                         icon: Icons.visibility_outlined,
                       ),
                     ],
@@ -234,8 +226,8 @@ class ProfileScreen extends StatelessWidget {
                         subtitle: '${hunter.achievements.length} unlocked',
                       ),
                       if (hunter.achievements.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 12),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                           child: Text(
                             'Complete quests, habits, or penalties to unlock achievements.',
                             style: AppTextStyles.body,
@@ -251,8 +243,11 @@ class ProfileScreen extends StatelessWidget {
                                   width: 38,
                                   height: 38,
                                   decoration: BoxDecoration(
-                                    color: AppColors.goldSoft,
+                                    color: AppColors.primarySoft,
                                     borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: AppColors.primary.withAlpha(80),
+                                    ),
                                   ),
                                   child: Center(
                                     child: Text(
@@ -264,8 +259,7 @@ class ProfileScreen extends StatelessWidget {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(a.title,
                                           style: AppTextStyles.cardTitle
@@ -278,8 +272,8 @@ class ProfileScreen extends StatelessWidget {
                                 Text(
                                   '+${a.xpBonus} XP',
                                   style: AppTextStyles.caption.copyWith(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primaryBright,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ],
@@ -307,38 +301,75 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
+class _CircleIconBtn extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _CircleIconBtn({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.bgCard,
+            border: Border.all(color: AppColors.borderStrong),
+          ),
+          child: Icon(icon, size: 18, color: AppColors.textSecondary),
+        ),
+      ),
+    );
+  }
+}
+
 class _QuickTile extends StatelessWidget {
+  final IconData icon;
   final String label;
   final String value;
-  final Color color;
+  final bool highlighted;
 
   const _QuickTile({
+    required this.icon,
     required this.label,
     required this.value,
-    required this.color,
+    required this.highlighted,
   });
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: color.withAlpha(18),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withAlpha(55)),
-        ),
+      child: GlassCard(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        borderColor: highlighted ? AppColors.primary.withAlpha(90) : AppColors.border,
         child: Column(
           children: [
+            Icon(
+              icon,
+              size: 16,
+              color: highlighted ? AppColors.primary : AppColors.textMuted,
+            ),
+            const SizedBox(height: 5),
             Text(
               value,
-              style: TextStyle(
-                fontSize: 16,
+              style: const TextStyle(
+                fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: color,
+                color: AppColors.textPrimary,
               ),
             ),
-            Text(label, style: AppTextStyles.caption.copyWith(fontSize: 10.5)),
+            Text(label, style: AppTextStyles.caption),
           ],
         ),
       ),
@@ -382,12 +413,12 @@ class _XpChartCard extends StatelessWidget {
                 ),
                 borderData: FlBorderData(show: false),
                 titlesData: FlTitlesData(
-                  leftTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false)),
-                  rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false)),
-                  topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false)),
+                  leftTitles:
+                      const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  rightTitles:
+                      const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles:
+                      const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
@@ -411,12 +442,19 @@ class _XpChartCard extends StatelessWidget {
                     spots: spots,
                     isCurved: true,
                     color: AppColors.primary,
-                    barWidth: 2.2,
+                    barWidth: 2.5,
                     isStrokeCapRound: true,
                     dotData: const FlDotData(show: true),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: AppColors.primarySoft,
+                      gradient: LinearGradient(
+                        colors: [
+                          AppColors.primary.withAlpha(80),
+                          AppColors.primary.withAlpha(0),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
                     ),
                   ),
                 ],

@@ -41,7 +41,7 @@ class NotesView extends StatelessWidget {
                       accentColor: AppColors.primary,
                     )
                   : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
                       physics: const BouncingScrollPhysics(),
                       children: [
                         if (pinned.isNotEmpty) ...[

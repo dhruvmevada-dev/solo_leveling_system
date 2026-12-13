@@ -63,11 +63,6 @@ class QuestProvider extends ChangeNotifier {
     _hunter = await _storage.loadHunter() ?? Hunter(name: 'Hunter');
     _quests = await _storage.loadQuests();
 
-    if (_quests.isEmpty) {
-      _quests = _defaultQuests();
-      await _persist();
-    }
-
     final result = await _checkOverdueQuests();
     _isLoading = false;
     notifyListeners();
@@ -343,31 +338,6 @@ class QuestProvider extends ChangeNotifier {
   Future<void> persistHunter() async {
     await _storage.saveHunter(_hunter);
     notifyListeners();
-  }
-
-  List<Quest> _defaultQuests() {
-    final now = DateTime.now();
-    return [
-      Quest(
-        title: 'Deep Work Session',
-        description: 'Complete 2 hours of focused work without distractions.',
-        xpReward: 250,
-        deadline: DateTime(now.year, now.month, now.day, 23, 59),
-        rarity: QuestRarity.rare,
-        tags: ['FOCUS'],
-        hasPenalty: true,
-        penaltyXp: 50,
-        penaltyDescription: '30m extra focus review',
-      ),
-      Quest(
-        title: 'Build Something Useful',
-        description: 'Open-ended personal project quest — complete at your own pace.',
-        xpReward: 500,
-        deadline: null,
-        rarity: QuestRarity.epic,
-        tags: ['PROJECT'],
-      ),
-    ];
   }
 }
 

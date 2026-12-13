@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/common_widgets.dart';
 import '../quests/quests_screen.dart';
 import '../habits/habits_screen.dart';
 import '../todos/todos_screen.dart';
@@ -28,11 +29,13 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgDeep,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
+      body: IfritAuraBackground(
+        child: IndexedStack(
+          index: _currentIndex,
+          children: _screens,
+        ),
       ),
-      bottomNavigationBar: _SystemNavBar(
+      bottomNavigationBar: _MinimalNavBar(
         currentIndex: _currentIndex,
         onTap: (i) {
           if (i != _currentIndex) setState(() => _currentIndex = i);
@@ -42,81 +45,63 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-class _SystemNavBar extends StatelessWidget {
+class _MinimalNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  const _SystemNavBar({required this.currentIndex, required this.onTap});
+  const _MinimalNavBar({
+    required this.currentIndex,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     const items = [
       _NavItem('Quests', Icons.shield_outlined, Icons.shield_rounded),
       _NavItem('Habits', Icons.repeat_rounded, Icons.repeat_rounded),
-      _NavItem('Todos', Icons.check_circle_outline_rounded,
-          Icons.check_circle_rounded),
-      _NavItem('Vault', Icons.inbox_outlined, Icons.inbox_rounded),
+      _NavItem('Todos', Icons.check_circle_outline_rounded, Icons.check_circle_rounded),
+      _NavItem('Vault', Icons.inventory_2_outlined, Icons.inventory_2_rounded),
       _NavItem('Profile', Icons.person_outline_rounded, Icons.person_rounded),
     ];
 
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.bgPrimary,
-        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+        border: Border(top: BorderSide(color: AppColors.border, width: 0.8)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: List.generate(items.length, (i) {
               final item = items[i];
               final isActive = i == currentIndex;
               return Expanded(
-                child: InkWell(
+                child: GestureDetector(
                   onTap: () => onTap(i),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isActive
-                                ? AppColors.primarySoft
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            isActive ? item.activeIcon : item.icon,
-                            size: 21,
-                            color: isActive
-                                ? AppColors.primary
-                                : AppColors.textMuted,
-                          ),
+                  behavior: HitTestBehavior.opaque,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isActive ? item.activeIcon : item.icon,
+                        size: 21,
+                        color: isActive ? AppColors.primary : AppColors.textMuted,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        item.label,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: isActive
+                              ? AppColors.textPrimary
+                              : AppColors.textMuted,
+                          fontWeight:
+                              isActive ? FontWeight.w600 : FontWeight.w400,
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.label,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            letterSpacing: 0.2,
-                            color: isActive
-                                ? AppColors.textPrimary
-                                : AppColors.textMuted,
-                            fontWeight:
-                                isActive ? FontWeight.w600 : FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               );

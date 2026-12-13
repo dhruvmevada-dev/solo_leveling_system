@@ -51,7 +51,7 @@ class LevelUpDialog extends StatelessWidget {
               style: AppTextStyles.heading1.copyWith(fontSize: 30),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Your stats have increased. Keep pushing your limits.',
               style: AppTextStyles.body,
               textAlign: TextAlign.center,

@@ -38,10 +38,6 @@ class HabitProvider extends ChangeNotifier {
 
     await _storage.init();
     _habits = await _storage.loadHabits();
-    if (_habits.isEmpty) {
-      _habits = _defaultHabits();
-      await _storage.saveHabits(_habits);
-    }
 
     await _checkMissedDaysAndSpawnPenalties();
 
@@ -223,25 +219,4 @@ class HabitProvider extends ChangeNotifier {
     notifyListeners();
     return result;
   }
-
-  List<Habit> _defaultHabits() => [
-        Habit(
-          title: 'Drink 2L Water',
-          description: 'Stay hydrated throughout the day.',
-          xpReward: 50,
-          rarity: QuestRarity.common,
-          tags: ['HEALTH'],
-        ),
-        Habit(
-          title: '10m Mindfulness',
-          description: 'Clear your mind and reset focus.',
-          xpReward: 75,
-          rarity: QuestRarity.rare,
-          tags: ['FOCUS'],
-          repeatConfig: const RepeatConfig(
-            frequency: RepeatFrequency.weekly,
-            weekdays: [1, 2, 3, 4, 5],
-          ),
-        ),
-      ];
 }

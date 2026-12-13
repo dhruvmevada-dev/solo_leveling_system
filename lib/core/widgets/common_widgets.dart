@@ -1,5 +1,158 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:io';
+import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../../data/models/hunter.dart';
+
+/// Subtle dark Bluish Ifrit backdrop — calm, minimal, zero harsh neon.
+class IfritAuraBackground extends StatelessWidget {
+  final Widget child;
+  const IfritAuraBackground({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.bgDeep,
+      child: Stack(
+        children: [
+          Positioned(
+            top: -140,
+            right: -100,
+            child: IgnorePointer(
+              child: Container(
+                width: 280,
+                height: 280,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      AppColors.primary.withAlpha(18),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Minimal top bar: clean avatar + rank/level text + optional actions.
+class HunterTopBar extends StatelessWidget {
+  final Hunter hunter;
+  final List<Widget> actions;
+
+  const HunterTopBar({
+    super.key,
+    required this.hunter,
+    this.actions = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasAvatar = hunter.profileImagePath != null &&
+        File(hunter.profileImagePath!).existsSync();
+
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 17,
+          backgroundColor: AppColors.bgElevated,
+          backgroundImage:
+              hasAvatar ? FileImage(File(hunter.profileImagePath!)) : null,
+          child: hasAvatar
+              ? null
+              : Text(
+                  hunter.name.isNotEmpty ? hunter.name[0].toUpperCase() : 'H',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          '${hunter.rankLabel}-RANK  •  LV. ${hunter.level}',
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const Spacer(),
+        ...actions,
+      ],
+    );
+  }
+}
+
+/// Clean, intentional header used on every main tab.
+class PageHeader extends StatelessWidget {
+  final String eyebrow;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  const PageHeader({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 3,
+          height: 36,
+          margin: const EdgeInsets.only(right: 12),
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                eyebrow.toUpperCase(),
+                style: AppTextStyles.systemLabel.copyWith(fontSize: 10),
+              ),
+              const SizedBox(height: 2),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(title, style: AppTextStyles.heading1),
+                  if (subtitle != null) ...[
+                    const SizedBox(width: 10),
+                    Text(
+                      subtitle!,
+                      style: AppTextStyles.caption.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (trailing != null) trailing!,
+      ],
+    );
+  }
+}
 
 class SystemLabel extends StatelessWidget {
   final String text;
@@ -20,6 +173,7 @@ class SystemLabel extends StatelessWidget {
   }
 }
 
+/// Minimal inline status label (no heavy border box).
 class StatusBadge extends StatelessWidget {
   final String label;
   final Color color;
@@ -34,41 +188,36 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-      decoration: BoxDecoration(
-        color: color.withAlpha(22),
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: color.withAlpha(90), width: 0.9),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-              color: color,
-            ),
-          ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
         ],
-      ),
+        Text(
+          label.toUpperCase(),
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+            color: color,
+          ),
+        ),
+      ],
     );
   }
 }
 
+/// Clean flat minimal card — subtle hairline border, no glow, no gradients.
 class GlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
   final Color? borderColor;
   final Color? backgroundColor;
+  final Gradient? gradient;
+  final bool glow;
   final double borderRadius;
   final VoidCallback? onTap;
 
@@ -79,7 +228,9 @@ class GlassCard extends StatelessWidget {
     this.margin,
     this.borderColor,
     this.backgroundColor,
-    this.borderRadius = 14,
+    this.gradient,
+    this.glow = false,
+    this.borderRadius = 12,
     this.onTap,
   });
 
@@ -93,7 +244,7 @@ class GlassCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
           color: borderColor ?? AppColors.border,
-          width: 1,
+          width: 0.8,
         ),
       ),
       child: child,
@@ -125,21 +276,13 @@ class RankBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withAlpha(24),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withAlpha(90), width: 1),
-      ),
-      child: Text(
-        '$rank-RANK',
-        style: TextStyle(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.2,
-          color: color,
-        ),
+    return Text(
+      '$rank-RANK',
+      style: TextStyle(
+        fontSize: fontSize,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.0,
+        color: color,
       ),
     );
   }
@@ -157,7 +300,7 @@ class XpProgressBar extends StatelessWidget {
     required this.progress,
     required this.currentXp,
     required this.maxXp,
-    this.height = 7,
+    this.height = 6,
     this.showLabel = true,
   });
 
@@ -169,7 +312,7 @@ class XpProgressBar extends StatelessWidget {
       children: [
         if (showLabel)
           Padding(
-            padding: const EdgeInsets.only(bottom: 5),
+            padding: const EdgeInsets.only(bottom: 6),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -177,7 +320,7 @@ class XpProgressBar extends StatelessWidget {
                   'EXPERIENCE',
                   style: AppTextStyles.caption.copyWith(
                     fontSize: 10,
-                    letterSpacing: 1.4,
+                    letterSpacing: 1.2,
                     color: AppColors.textMuted,
                     fontWeight: FontWeight.w600,
                   ),
@@ -203,15 +346,11 @@ class XpProgressBar extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(height),
             child: AnimatedFractionallySizedBox(
-              duration: const Duration(milliseconds: 550),
+              duration: const Duration(milliseconds: 500),
               curve: Curves.easeOutCubic,
               alignment: Alignment.centerLeft,
               widthFactor: pct,
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                ),
-              ),
+              child: Container(color: AppColors.primary),
             ),
           ),
         ),
@@ -235,24 +374,24 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
             title,
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1.6,
+              letterSpacing: 1.4,
               color: AppColors.textMuted,
             ),
           ),
           if (subtitle != null) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Text(
               '• $subtitle',
-              style: AppTextStyles.caption.copyWith(fontSize: 11),
+              style: AppTextStyles.caption.copyWith(fontSize: 10.5),
             ),
           ],
           const Spacer(),
@@ -263,6 +402,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
+/// Minimal inline metadata tag (tiny colored dot + clean text, no border box!).
 class TagChip extends StatelessWidget {
   final String label;
   final Color color;
@@ -275,22 +415,28 @@ class TagChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-      decoration: BoxDecoration(
-        color: color.withAlpha(20),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withAlpha(65), width: 0.8),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
-          color: color,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.5,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 5,
+          height: 5,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
         ),
-      ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: color,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.2,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -318,7 +464,7 @@ class StatBar extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: color),
+          Icon(icon, size: 15, color: color),
           const SizedBox(width: 10),
           SizedBox(
             width: 88,
@@ -332,13 +478,13 @@ class StatBar extends StatelessWidget {
           ),
           Expanded(
             child: Container(
-              height: 6,
+              height: 5,
               decoration: BoxDecoration(
                 color: AppColors.bgElevated,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(3),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(3),
                 child: FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: pct,
@@ -387,21 +533,12 @@ class EmptyStateView extends StatelessWidget {
     final color = accentColor ?? AppColors.textMuted;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: color.withAlpha(18),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: color.withAlpha(50)),
-              ),
-              child: Icon(icon, color: color, size: 26),
-            ),
-            const SizedBox(height: 14),
+            Icon(icon, color: color, size: 32),
+            const SizedBox(height: 12),
             Text(
               title,
               style: AppTextStyles.heading2.copyWith(fontSize: 16),
@@ -475,7 +612,6 @@ class ConfirmDialog extends StatelessWidget {
           style: ElevatedButton.styleFrom(
             backgroundColor: confirmColor.withAlpha(28),
             foregroundColor: confirmColor,
-            side: BorderSide(color: confirmColor.withAlpha(120)),
           ),
           child: Text(confirmLabel),
         ),
@@ -491,7 +627,7 @@ class SheetHandle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Container(
-        width: 38,
+        width: 36,
         height: 4,
         margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(

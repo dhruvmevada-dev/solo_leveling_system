@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -27,12 +28,16 @@ class _HabitsScreenState extends State<HabitsScreen> {
       builder: (context, provider, _) {
         final done = provider.completedToday.length;
         final total = provider.activeHabits.length;
-        final pct = total > 0 ? done / total : 0.0;
         final items = _showAll ? provider.allHabits : provider.activeHabits;
 
+        final now = DateTime.now();
+        final weekStart = now.subtract(Duration(days: now.weekday - 1));
+        final weekDays = List.generate(7, (i) => weekStart.add(Duration(days: i)));
+
         return Scaffold(
-          backgroundColor: AppColors.bgDeep,
+          backgroundColor: Colors.transparent,
           body: SafeArea(
+            bottom: false,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -41,39 +46,71 @@ class _HabitsScreenState extends State<HabitsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          const SystemLabel('[ HABITS ]', fontSize: 13),
-                          const Spacer(),
-                          Text(
-                            '$done / $total today',
-                            style: AppTextStyles.caption.copyWith(
-                              color: AppColors.success,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        height: 6,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: AppColors.bgElevated,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: AnimatedFractionallySizedBox(
-                            duration: const Duration(milliseconds: 500),
-                            curve: Curves.easeOutCubic,
-                            alignment: Alignment.centerLeft,
-                            widthFactor: pct.clamp(0.0, 1.0),
-                            child: Container(color: AppColors.success),
+                      PageHeader(
+                        eyebrow: 'ROUTINES & STREAKS',
+                        title: 'Daily Habits',
+                        trailing: Text(
+                          '$done / $total today',
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                       const SizedBox(height: 12),
+
+                      // 7-Day Ifrit Date Strip
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: weekDays.map((d) {
+                          final isToday = d.year == now.year &&
+                              d.month == now.month &&
+                              d.day == now.day;
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: 42,
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            decoration: BoxDecoration(
+                              color: isToday
+                                  ? AppColors.primarySoft
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                              border: isToday
+                                  ? Border.all(
+                                      color: AppColors.primary.withAlpha(120),
+                                      width: 0.8,
+                                    )
+                                  : null,
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  '${d.day}',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isToday
+                                        ? AppColors.primary
+                                        : AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  DateFormat('EEE').format(d),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: isToday
+                                        ? AppColors.primary
+                                        : AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 12),
+
                       QuickAddBar(
                         hintText: 'Quick add a habit...',
                         leadingIcon: Icons.repeat_rounded,
@@ -111,10 +148,10 @@ class _HabitsScreenState extends State<HabitsScreen> {
                           icon: Icons.repeat_rounded,
                           title: 'No habits yet',
                           subtitle: 'Type above to start building daily streaks.',
-                          accentColor: AppColors.success,
+                          accentColor: AppColors.primary,
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
                           physics: const BouncingScrollPhysics(),
                           itemCount: items.length,
                           itemBuilder: (context, i) {
@@ -204,11 +241,11 @@ class _HabitRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final done = habit.isCompletedToday;
     final rColor = habit.rarityColor;
+    final ringColor = done ? AppColors.success : AppColors.primary;
+
     return GlassCard(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
-      borderColor: done ? AppColors.success.withAlpha(80) : AppColors.border,
-      backgroundColor: done ? AppColors.successSoft : AppColors.bgCard,
       onTap: onTap,
       child: Row(
         children: [
@@ -216,18 +253,18 @@ class _HabitRow extends StatelessWidget {
             onTap: done ? null : onToggle,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 220),
-              width: 26,
-              height: 26,
+              width: 28,
+              height: 28,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: done ? AppColors.success : Colors.transparent,
+                color: done ? AppColors.successSoft : Colors.transparent,
                 border: Border.all(
-                  color: done ? AppColors.success : rColor,
-                  width: 2,
+                  color: ringColor,
+                  width: 1.8,
                 ),
               ),
               child: done
-                  ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                  ? const Icon(Icons.check_rounded, size: 16, color: AppColors.success)
                   : null,
             ),
           ),
@@ -244,7 +281,7 @@ class _HabitRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Wrap(
                   spacing: 6,
                   runSpacing: 4,
@@ -258,16 +295,9 @@ class _HabitRow extends StatelessWidget {
                       )
                     else
                       TagChip(label: habit.rarityLabel, color: rColor),
-                    Text(
-                      habit.repeatConfig.frequencyLabel,
-                      style: AppTextStyles.caption,
-                    ),
-                    Text(
-                      '+${habit.xpReward} XP',
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    TagChip(
+                      label: '+${habit.xpReward} XP',
+                      color: AppColors.primary,
                     ),
                     if (habit.hasPenalty)
                       const Icon(
@@ -277,25 +307,34 @@ class _HabitRow extends StatelessWidget {
                       ),
                   ],
                 ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    Text(
+                      habit.repeatConfig.frequencyLabel,
+                      style: AppTextStyles.caption,
+                    ),
+                    if (habit.currentStreak > 0) ...[
+                      Text('  •  ', style: AppTextStyles.caption),
+                      const Icon(
+                        Icons.local_fire_department_rounded,
+                        size: 13,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        '${habit.currentStreak}d streak',
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.primaryBright,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),
-          if (habit.currentStreak > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColors.goldSoft,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                '${habit.currentStreak}d',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppColors.gold,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
           ItemShareMenu(
             itemType: 'habit',
             title: habit.title,
@@ -327,12 +366,13 @@ class _TabPill extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? AppColors.successSoft : AppColors.bgCard,
-          borderRadius: BorderRadius.circular(20),
+          color: selected ? AppColors.primarySoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected ? AppColors.success : AppColors.border,
+            color: selected ? AppColors.primary.withAlpha(110) : AppColors.border,
+            width: 0.8,
           ),
         ),
         child: Text(
@@ -340,7 +380,7 @@ class _TabPill extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? AppColors.success : AppColors.textSecondary,
+            color: selected ? AppColors.primary : AppColors.textSecondary,
           ),
         ),
       ),

@@ -26,66 +26,69 @@ class _QuestsScreenState extends State<QuestsScreen> {
   Widget build(BuildContext context) {
     return Consumer<QuestProvider>(
       builder: (context, provider, _) {
-        final hunter = provider.hunter;
         final penalties = provider.penaltyQuests;
+        final active = provider.activeQuests;
+        final done = provider.completedQuests;
         final allQuests = List<Quest>.from(provider.quests)
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
+        final pendingXp = active.fold<int>(0, (sum, q) => sum + q.xpReward);
+
         final list = switch (_filterIndex) {
           0 => allQuests,
-          1 => provider.activeQuests,
-          2 => provider.completedQuests,
+          1 => active,
+          2 => done,
           _ => provider.failedQuests,
         };
 
         return Scaffold(
-          backgroundColor: AppColors.bgDeep,
+          backgroundColor: Colors.transparent,
           body: SafeArea(
+            bottom: false,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Clean header with Hunter XP + inline Quick Add box
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          const SystemLabel('[ QUEST BOARD ]', fontSize: 13),
-                          const SizedBox(width: 8),
-                          Text('LV. ${hunter.level}', style: AppTextStyles.xpLabel),
-                          const Spacer(),
-                          if (hunter.streakDays > 0) ...[
-                            const Icon(
-                              Icons.local_fire_department_rounded,
-                              size: 14,
-                              color: AppColors.gold,
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              '${hunter.streakDays}d',
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.gold,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          RankBadge(
-                            rank: hunter.rankLabel,
-                            color: hunter.rank.name == 's'
-                                ? AppColors.gold
-                                : AppColors.primary,
-                          ),
-                        ],
+                      const PageHeader(
+                        eyebrow: 'QUEST BOARD',
+                        title: 'Quests',
                       ),
-                      const SizedBox(height: 10),
-                      XpProgressBar(
-                        progress: hunter.xpProgress,
-                        currentXp: hunter.currentXp,
-                        maxXp: hunter.xpToNextLevel,
-                        height: 6,
+                      const SizedBox(height: 12),
+                      // Useful Quest Board Summary Strip (replaces redundant XP/rank box)
+                      GlassCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            _QuestMetric(
+                              label: 'Active',
+                              value: '${active.length}',
+                              color: AppColors.primary,
+                            ),
+                            _Divider(),
+                            _QuestMetric(
+                              label: penalties.isNotEmpty ? 'Penalties' : 'Done',
+                              value: penalties.isNotEmpty
+                                  ? '${penalties.length}'
+                                  : '${done.length}',
+                              color: penalties.isNotEmpty
+                                  ? AppColors.danger
+                                  : AppColors.success,
+                            ),
+                            _Divider(),
+                            _QuestMetric(
+                              label: 'Up for grabs',
+                              value: '+$pendingXp XP',
+                              color: AppColors.textPrimary,
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 12),
                       QuickAddBar(
@@ -99,12 +102,18 @@ class _QuestsScreenState extends State<QuestsScreen> {
                   ),
                 ),
 
-                // Scrollable filter pills: All, Active, Done, Failed
+                // Filter tabs
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
+                      _FilterPill(
+                        label: 'Active (${active.length})',
+                        selected: _filterIndex == 1,
+                        onTap: () => setState(() => _filterIndex = 1),
+                      ),
+                      const SizedBox(width: 8),
                       _FilterPill(
                         label: 'All (${provider.quests.length})',
                         selected: _filterIndex == 0,
@@ -112,13 +121,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                       ),
                       const SizedBox(width: 8),
                       _FilterPill(
-                        label: 'Active (${provider.activeQuests.length})',
-                        selected: _filterIndex == 1,
-                        onTap: () => setState(() => _filterIndex = 1),
-                      ),
-                      const SizedBox(width: 8),
-                      _FilterPill(
-                        label: 'Done (${provider.completedQuests.length})',
+                        label: 'Done (${done.length})',
                         selected: _filterIndex == 2,
                         onTap: () => setState(() => _filterIndex = 2),
                       ),
@@ -131,11 +134,11 @@ class _QuestsScreenState extends State<QuestsScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
                     physics: const BouncingScrollPhysics(),
                     children: [
                       if (_filterIndex == 1 && penalties.isNotEmpty) ...[
@@ -161,7 +164,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                       ],
                       if (list.isEmpty)
                         EmptyStateView(
-                          icon: _filterIndex == 1 || _filterIndex == 0
+                          icon: _filterIndex <= 1
                               ? Icons.shield_outlined
                               : Icons.inventory_2_outlined,
                           title: _filterIndex == 0
@@ -282,6 +285,49 @@ class _QuestsScreenState extends State<QuestsScreen> {
   }
 }
 
+class _QuestMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _QuestMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(label, style: AppTextStyles.caption),
+        ],
+      ),
+    );
+  }
+}
+
+class _Divider extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 26,
+      color: AppColors.border,
+    );
+  }
+}
+
 class _FilterPill extends StatelessWidget {
   final String label;
   final bool selected;
@@ -299,12 +345,13 @@ class _FilterPill extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primarySoft : AppColors.bgCard,
-          borderRadius: BorderRadius.circular(20),
+          color: selected ? AppColors.primarySoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected ? AppColors.primary : AppColors.border,
+            color: selected ? AppColors.primary.withAlpha(110) : AppColors.border,
+            width: 0.8,
           ),
         ),
         child: Text(

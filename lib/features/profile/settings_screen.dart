@@ -42,7 +42,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bgDeep,
-      appBar: AppBar(title: const SystemLabel('[ SETTINGS & BACKUP ]', fontSize: 13)),
+      body: IfritAuraBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(title: const SystemLabel('[ SETTINGS & BACKUP ]', fontSize: 13)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
@@ -172,6 +175,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           const SizedBox(height: 16),
+          const SectionHeader(title: 'SAMPLE DATA'),
+          if (_storage.hasSampleData)
+            _Tile(
+              icon: Icons.cleaning_services_outlined,
+              title: 'Delete Sample Data',
+              subtitle:
+                  'Remove ${_storage.sampleDataCount} sample items (keeps your own data)',
+              color: AppColors.gold,
+              onTap: _deleteSampleData,
+            )
+          else
+            _Tile(
+              icon: Icons.auto_awesome_outlined,
+              title: 'Load Sample Data',
+              subtitle: 'Add 5 sample items per module to preview the UI',
+              color: AppColors.primary,
+              onTap: _loadSampleData,
+            ),
+
+          const SizedBox(height: 16),
           const SectionHeader(title: 'DANGER ZONE'),
           _Tile(
             icon: Icons.delete_sweep_outlined,
@@ -181,6 +204,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: _resetAll,
           ),
         ],
+      ),
+        ),
       ),
     );
   }
@@ -323,6 +348,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _deleteSampleData() async {
+    final ok = await ConfirmDialog.show(
+      context,
+      title: 'Delete sample data?',
+      message:
+          'Removes all ${_storage.sampleDataCount} preloaded sample items across Quests, Habits, Todos, Notes, Reminders, and Inbox. Your own items are kept.',
+      confirmLabel: 'Delete Sample Data',
+      confirmColor: AppColors.gold,
+    );
+    if (!ok || !mounted) return;
+
+    final removed = await _storage.deleteSampleData();
+    if (!mounted) return;
+    await _reloadAllProviders();
+    await _loadMeta();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Removed $removed sample items.')),
+    );
+  }
+
+  Future<void> _loadSampleData() async {
+    await _storage.loadSampleData();
+    if (!mounted) return;
+    await _reloadAllProviders();
+    await _loadMeta();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Loaded 5 sample items per module.')),
+    );
+  }
+
+  Future<void> _reloadAllProviders() async {
+    await Future.wait([
+      context.read<QuestProvider>().reloadFromStorage(),
+      context.read<HabitProvider>().reloadFromStorage(),
+      context.read<ReminderProvider>().reloadFromStorage(),
+      context.read<TodoProvider>().reloadFromStorage(),
+      context.read<NoteProvider>().reloadFromStorage(),
+      context.read<InboxProvider>().reloadFromStorage(),
+    ]);
   }
 
   Future<void> _resetAll() async {

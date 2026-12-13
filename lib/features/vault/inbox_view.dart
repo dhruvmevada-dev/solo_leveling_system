@@ -40,7 +40,7 @@ class InboxView extends StatelessWidget {
                       accentColor: AppColors.primary,
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
                       physics: const BouncingScrollPhysics(),
                       itemCount: items.length,
                       itemBuilder: (context, i) {

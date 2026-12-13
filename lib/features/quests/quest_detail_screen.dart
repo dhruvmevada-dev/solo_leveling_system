@@ -34,7 +34,10 @@ class QuestDetailScreen extends StatelessWidget {
 
         return Scaffold(
           backgroundColor: AppColors.bgDeep,
-          appBar: AppBar(
+          body: IfritAuraBackground(
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              appBar: AppBar(
             title: SystemLabel(
               isPenalty ? '[ PENALTY QUEST ]' : '[ QUEST DETAILS ]',
               color: isPenalty ? AppColors.danger : AppColors.primary,
@@ -255,6 +258,8 @@ class QuestDetailScreen extends StatelessWidget {
               ],
             ],
           ),
+        ),
+        ),
         );
       },
     );

@@ -56,11 +56,14 @@ class RankProgressionScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.bgDeep,
-      appBar: AppBar(title: const SystemLabel('[ RANK PROGRESSION ]')),
+      body: IfritAuraBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(title: const SystemLabel('[ RANK PROGRESSION ]', fontSize: 13)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          const Text('Hunter Ranks', style: AppTextStyles.heading1),
+          Text('Hunter Ranks', style: AppTextStyles.heading1),
           const SizedBox(height: 4),
           Text('Current Level: $currentLevel', style: AppTextStyles.body),
           const SizedBox(height: 16),
@@ -126,6 +129,8 @@ class RankProgressionScreen extends StatelessWidget {
             );
           }),
         ],
+      ),
+        ),
       ),
     );
   }

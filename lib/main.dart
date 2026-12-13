@@ -157,11 +157,11 @@ class _MigrationDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Column(
+      title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SystemLabel('[ DATA MIGRATED ]', color: AppColors.success),
-          SizedBox(height: 6),
+          const SystemLabel('[ DATA MIGRATED ]', color: AppColors.success),
+          const SizedBox(height: 6),
           Text('Old Data Saved to CSV', style: AppTextStyles.heading2),
         ],
       ),
@@ -242,7 +242,7 @@ class _SystemWarningDialog extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Overdue tasks or penalties have been processed. Check your Quest Board.',
               style: AppTextStyles.body,
               textAlign: TextAlign.center,

@@ -22,8 +22,9 @@ class TodosScreen extends StatelessWidget {
         final done = provider.completedTodos;
 
         return Scaffold(
-          backgroundColor: AppColors.bgDeep,
+          backgroundColor: Colors.transparent,
           body: SafeArea(
+            bottom: false,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -32,31 +33,27 @@ class TodosScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          const SystemLabel('[ TO-DO LIST ]', fontSize: 13),
-                          const Spacer(),
-                          if (done.isNotEmpty)
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: EdgeInsets.zero,
-                              ),
-                              onPressed: () async {
-                                final ok = await ConfirmDialog.show(
-                                  context,
-                                  title: 'Clear completed?',
-                                  message:
-                                      'Remove all ${done.length} completed todo items?',
-                                  confirmLabel: 'Clear',
-                                );
-                                if (ok) await provider.clearCompleted();
-                              },
-                              child: const Text('Clear done'),
-                            ),
-                        ],
+                      PageHeader(
+                        eyebrow: 'CHECKLIST',
+                        title: 'To-Do List',
+                        subtitle: '${pending.length} pending',
+                        trailing: done.isNotEmpty
+                            ? TextButton(
+                                onPressed: () async {
+                                  final ok = await ConfirmDialog.show(
+                                    context,
+                                    title: 'Clear completed?',
+                                    message:
+                                        'Remove all ${done.length} completed todo items?',
+                                    confirmLabel: 'Clear',
+                                  );
+                                  if (ok) await provider.clearCompleted();
+                                },
+                                child: const Text('Clear done'),
+                              )
+                            : null,
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       QuickAddBar(
                         hintText: 'Quick add a todo...',
                         leadingIcon: Icons.add_task_rounded,
@@ -76,13 +73,13 @@ class TodosScreen extends StatelessWidget {
                           accentColor: AppColors.primary,
                         )
                       : ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
                           physics: const BouncingScrollPhysics(),
                           children: [
                             if (pending.isNotEmpty) ...[
                               SectionHeader(
-                                title: 'TO DO',
-                                subtitle: '${pending.length} pending',
+                                title: 'PENDING',
+                                subtitle: '${pending.length}',
                               ),
                               ...pending.asMap().entries.map(
                                     (e) => _TodoRow(
@@ -103,7 +100,7 @@ class TodosScreen extends StatelessWidget {
                               const SizedBox(height: 14),
                               SectionHeader(
                                 title: 'COMPLETED',
-                                subtitle: '${done.length} done',
+                                subtitle: '${done.length}',
                               ),
                               ...done.map(
                                 (item) => _TodoRow(
@@ -174,8 +171,7 @@ class _TodoRow extends StatelessWidget {
 
     return GlassCard(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
-      backgroundColor: item.isDone ? AppColors.bgSecondary : AppColors.bgCard,
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
       onTap: onEdit,
       child: Row(
         children: [
@@ -186,15 +182,16 @@ class _TodoRow extends StatelessWidget {
               width: 24,
               height: 24,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(7),
-                color: item.isDone ? AppColors.success : Colors.transparent,
+                shape: BoxShape.circle,
+                color: item.isDone ? AppColors.successSoft : Colors.transparent,
                 border: Border.all(
                   color: item.isDone ? AppColors.success : rColor,
                   width: 1.8,
                 ),
               ),
               child: item.isDone
-                  ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                  ? const Icon(Icons.check_rounded,
+                      size: 14, color: AppColors.success)
                   : null,
             ),
           ),
@@ -212,7 +209,7 @@ class _TodoRow extends StatelessWidget {
                         : AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Wrap(
                   spacing: 6,
                   runSpacing: 4,
@@ -226,6 +223,11 @@ class _TodoRow extends StatelessWidget {
                       )
                     else
                       TagChip(label: item.rarityLabel, color: rColor),
+                    if (item.xpReward > 0)
+                      TagChip(
+                        label: '+${item.xpReward} XP',
+                        color: AppColors.primary,
+                      ),
                     if (item.dueDate != null)
                       Text(
                         AppFormatters.dateTime(item.dueDate!),
@@ -233,11 +235,6 @@ class _TodoRow extends StatelessWidget {
                           color: AppColors.primary,
                           fontSize: 11,
                         ),
-                      ),
-                    if (item.xpReward > 0)
-                      Text(
-                        '+${item.xpReward} XP',
-                        style: AppTextStyles.caption.copyWith(fontSize: 11),
                       ),
                   ],
                 ),
@@ -355,8 +352,8 @@ class _TodoFormSheetState extends State<_TodoFormSheet> {
       padding: EdgeInsets.fromLTRB(20, 14, 20, bottomInset + 20),
       decoration: const BoxDecoration(
         color: AppColors.bgSecondary,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        border: Border(top: BorderSide(color: AppColors.border)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: AppColors.borderGlow)),
       ),
       child: SingleChildScrollView(
         child: Form(
