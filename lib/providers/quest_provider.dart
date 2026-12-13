@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
-import '../models/quest.dart';
-import '../models/hunter.dart';
-import '../services/storage_service.dart';
+import '../data/models/quest.dart';
+import '../data/models/hunter.dart';
+import '../data/services/csv_storage_service.dart';
 
 class QuestProvider extends ChangeNotifier {
-  final StorageService _storage = StorageService();
+  final CsvStorageService _storage = CsvStorageService();
 
   List<Quest> _quests = [];
   Hunter _hunter = Hunter(name: 'Hunter');
@@ -13,44 +13,48 @@ class QuestProvider extends ChangeNotifier {
   List<Quest> get quests => List.unmodifiable(_quests);
   Hunter get hunter => _hunter;
   bool get isLoading => _isLoading;
+  MigrationSummary get migrationSummary => _storage.migrationSummary;
 
-  // Filtered views
   List<Quest> get activeQuests => _quests
-      .where((q) => q.status == QuestStatus.active && (q.unlockLevel == null || q.unlockLevel! <= _hunter.level))
+      .where((q) =>
+          q.status == QuestStatus.active &&
+          (q.unlockLevel == null || q.unlockLevel! <= _hunter.level))
       .toList()
     ..sort((a, b) {
-      // Quests with deadlines come first, sorted by soonest deadline
-      // No-deadline quests go to the bottom
       if (a.deadline == null && b.deadline == null) return 0;
       if (a.deadline == null) return 1;
       if (b.deadline == null) return -1;
       return a.deadline!.compareTo(b.deadline!);
     });
 
-  List<Quest> get penaltyQuests => _quests
-      .where((q) => q.status == QuestStatus.penalty)
-      .toList();
+  List<Quest> get penaltyQuests =>
+      _quests.where((q) => q.status == QuestStatus.penalty).toList()
+        ..sort((a, b) {
+          if (a.deadline == null && b.deadline == null) return 0;
+          if (a.deadline == null) return 1;
+          if (b.deadline == null) return -1;
+          return a.deadline!.compareTo(b.deadline!);
+        });
 
-  List<Quest> get completedQuests => _quests
-      .where((q) => q.status == QuestStatus.completed)
-      .toList()
-    ..sort((a, b) => (b.completedAt ?? b.createdAt).compareTo(a.completedAt ?? a.createdAt));
+  List<Quest> get completedQuests =>
+      _quests.where((q) => q.status == QuestStatus.completed).toList()
+        ..sort((a, b) =>
+            (b.completedAt ?? b.createdAt).compareTo(a.completedAt ?? a.createdAt));
 
-  List<Quest> get failedQuests => _quests
-      .where((q) => q.status == QuestStatus.failed)
-      .toList();
+  List<Quest> get failedQuests =>
+      _quests.where((q) => q.status == QuestStatus.failed).toList();
 
   List<Quest> get lockedQuests => _quests
       .where((q) => q.unlockLevel != null && q.unlockLevel! > _hunter.level)
       .toList();
 
   List<Quest> get noDeadlineQuests => _quests
-      .where((q) => q.deadline == null && q.status == QuestStatus.active && q.unlockLevel == null)
+      .where((q) =>
+          q.deadline == null &&
+          q.status == QuestStatus.active &&
+          (q.unlockLevel == null || q.unlockLevel! <= _hunter.level))
       .toList();
 
-  List<Quest> get allQuestsForManagement => List.unmodifiable(_quests);
-
-  // ── Init ──────────────────────────────────────────────────
   Future<PenaltyEscalationResult> init() async {
     _isLoading = true;
     notifyListeners();
@@ -61,53 +65,65 @@ class QuestProvider extends ChangeNotifier {
 
     if (_quests.isEmpty) {
       _quests = _defaultQuests();
+      await _persist();
     }
 
-    final result = _checkOverdueQuests();
+    final result = await _checkOverdueQuests();
     _isLoading = false;
     notifyListeners();
     return result;
   }
 
-  PenaltyEscalationResult _checkOverdueQuests() {
+  Future<void> reloadFromStorage() async {
+    _hunter = await _storage.loadHunter() ?? Hunter(name: 'Hunter');
+    _quests = await _storage.loadQuests();
+    notifyListeners();
+  }
+
+  Future<PenaltyEscalationResult> _checkOverdueQuests() async {
     bool changed = false;
     int totalXpLost = 0;
     int escalatedCount = 0;
+    final now = DateTime.now();
 
-    for (int i = 0; i < _quests.length; i++) {
+    // Snapshot length so newly appended penalty quests aren't processed twice in same loop
+    final initialLength = _quests.length;
+    for (int i = 0; i < initialLength; i++) {
       final q = _quests[i];
-      if (q.deadline == null) continue;
-      final now = DateTime.now();
+      if (q.deadline == null || !q.deadline!.isBefore(now)) continue;
 
-      // ── Normal active quest expired → fail it
-      if (q.status == QuestStatus.active && q.deadline!.isBefore(now)) {
+      if (q.status == QuestStatus.active) {
         _quests[i] = q.copyWith(status: QuestStatus.failed);
-        if (q.hasPenalty) _spawnPenaltyQuest(q);
+        if (q.hasPenalty) {
+          _hunter.totalPenaltiesFaced++;
+          if (q.penaltyXp != null && q.penaltyXp! > 0) {
+            _hunter.deductXp(q.penaltyXp!);
+            totalXpLost += q.penaltyXp!;
+          }
+          _spawnPenaltyQuest(q);
+          escalatedCount++;
+        }
         changed = true;
-      }
-
-      // ── Penalty quest expired without completion → escalate
-      else if (q.status == QuestStatus.penalty && q.deadline!.isBefore(now)) {
-        // Deduct XP for ignoring the penalty
+      } else if (q.status == QuestStatus.penalty) {
         final xpLoss = q.xpPenaltyOnExpiry;
         if (xpLoss > 0) {
-          _hunter.currentXp = (_hunter.currentXp - xpLoss).clamp(0, 999999999);
+          _hunter.deductXp(xpLoss);
           totalXpLost += xpLoss;
         }
-
-        // Mark old penalty as failed
         _quests[i] = q.copyWith(status: QuestStatus.failed);
 
-        // Escalate only up to tier 3 — tier 3 is the final punishment, no more spawning
         if (q.penaltyTier < 3) {
           _spawnEscalatedPenalty(q);
+          _hunter.totalPenaltiesFaced++;
           escalatedCount++;
         }
         changed = true;
       }
     }
 
-    if (changed) _persist();
+    if (changed) {
+      await _persist();
+    }
 
     return PenaltyEscalationResult(
       hadEscalations: escalatedCount > 0 || totalXpLost > 0,
@@ -116,33 +132,32 @@ class QuestProvider extends ChangeNotifier {
     );
   }
 
-  /// Escalate a failed penalty quest to the next tier
   void _spawnEscalatedPenalty(Quest failedPenalty) {
     final tier = failedPenalty.penaltyTier + 1;
-
-    // Each tier: shorter deadline, more XP loss, harsher title
-    final (hours, xpLoss, prefix) = switch (tier) {
-      1 => (12, failedPenalty.xpPenaltyOnExpiry + 50,  '🔴 ESCALATED'),
-      2 => (6,  failedPenalty.xpPenaltyOnExpiry + 100, '💀 SEVERE PENALTY'),
-      _ => (3,  failedPenalty.xpPenaltyOnExpiry + 200, '☠ FINAL WARNING'),
+    final (hours, xpLoss, label) = switch (tier) {
+      1 => (12, failedPenalty.xpPenaltyOnExpiry + 50, 'ESCALATED'),
+      2 => (6, failedPenalty.xpPenaltyOnExpiry + 100, 'SEVERE'),
+      _ => (3, failedPenalty.xpPenaltyOnExpiry + 200, 'FINAL'),
     };
 
-    // Strip any previous prefix from title to get the core description
     String coreTitle = failedPenalty.title
-        .replaceAll(RegExp(r'^[⚠🔴💀☠]+\s*(PENALTY:|ESCALATED:|SEVERE PENALTY:|FINAL WARNING:)\s*'), '')
+        .replaceFirst(
+          RegExp(r'^.*?(PENALTY:|ESCALATED:|SEVERE:|SEVERE PENALTY:|FINAL:|FINAL WARNING:)\s*'),
+          '',
+        )
         .trim();
+    if (coreTitle.isEmpty) coreTitle = 'Complete missed penalty';
 
     final escalated = Quest(
-      title: '$prefix: $coreTitle',
+      title: '$label: $coreTitle',
       description:
-          'You ignored a penalty task. The system grows impatient.\n\n'
-          'Tier $tier punishment — ${hours}h to comply or face greater consequences. '
-          'Every ignored penalty makes the next worse.',
-      xpReward: (failedPenalty.xpReward * 0.5).ceil(),
+          'You ignored a penalty quest. Tier $tier punishment — ${hours}h remaining '
+          'before -$xpLoss XP is deducted.',
+      xpReward: (failedPenalty.xpReward * 0.5).ceil().clamp(10, 5000),
       deadline: DateTime.now().add(Duration(hours: hours)),
       rarity: tier >= 3 ? QuestRarity.epic : QuestRarity.rare,
       status: QuestStatus.penalty,
-      tags: ['PENALTY', 'TIER $tier', if (tier >= 3) 'FINAL'],
+      tags: ['PENALTY', 'TIER $tier'],
       hasPenalty: false,
       penaltyTier: tier,
       xpPenaltyOnExpiry: xpLoss,
@@ -151,7 +166,6 @@ class QuestProvider extends ChangeNotifier {
     _quests.add(escalated);
   }
 
-  // ── Quest CRUD ─────────────────────────────────────────────
   Future<void> addQuest(Quest quest) async {
     _quests.add(quest);
     await _persist();
@@ -173,37 +187,32 @@ class QuestProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ── Complete Quest ─────────────────────────────────────────
   Future<LevelUpResult> completeQuest(String id) async {
     final idx = _quests.indexWhere((q) => q.id == id);
     if (idx == -1) return LevelUpResult(didLevelUp: false, newLevel: _hunter.level);
 
     final quest = _quests[idx];
+    if (quest.status == QuestStatus.completed) {
+      return LevelUpResult(didLevelUp: false, newLevel: _hunter.level);
+    }
+
     _quests[idx] = quest.copyWith(
       status: QuestStatus.completed,
       completedAt: DateTime.now(),
     );
 
-    _hunter.totalQuestsCompleted++;
-    _hunter.addXp(quest.xpReward);
-
-    bool didLevelUp = false;
-    int newLevel = _hunter.level;
-
-    while (_hunter.canLevelUp()) {
-      _hunter.levelUp();
-      didLevelUp = true;
-      newLevel = _hunter.level;
+    if (quest.status == QuestStatus.penalty) {
+      _hunter.totalPenaltiesCompleted++;
+    } else {
+      _hunter.totalQuestsCompleted++;
     }
 
-    _checkAndGrantAchievements();
+    final result = await awardExternalXp(quest.xpReward, shouldNotify: false);
     await _persist();
     notifyListeners();
-
-    return LevelUpResult(didLevelUp: didLevelUp, newLevel: newLevel);
+    return result;
   }
 
-  // ── Fail Quest ─────────────────────────────────────────────
   Future<void> failQuest(String id) async {
     final idx = _quests.indexWhere((q) => q.id == id);
     if (idx == -1) return;
@@ -214,12 +223,9 @@ class QuestProvider extends ChangeNotifier {
 
     if (quest.hasPenalty) {
       _spawnPenaltyQuest(quest);
-    }
-
-    // XP penalty
-    if (quest.penaltyXp != null) {
-      final deduction = quest.penaltyXp!;
-      _hunter.currentXp = (_hunter.currentXp - deduction).clamp(0, double.maxFinite.toInt());
+      if (quest.penaltyXp != null && quest.penaltyXp! > 0) {
+        _hunter.deductXp(quest.penaltyXp!);
+      }
     }
 
     await _persist();
@@ -227,15 +233,17 @@ class QuestProvider extends ChangeNotifier {
   }
 
   void _spawnPenaltyQuest(Quest failedQuest) {
-    if (failedQuest.penaltyDescription == null ||
-        failedQuest.penaltyDescription!.trim().isEmpty) return;
+    final hasTask = failedQuest.penaltyDescription != null &&
+        failedQuest.penaltyDescription!.trim().isNotEmpty;
+    if (!hasTask) return;
+
     final baseXpLoss = ((failedQuest.penaltyXp ?? 0) + 25).clamp(25, 500);
     final penaltyQuest = Quest(
-      title: '⚠ PENALTY: ${failedQuest.penaltyDescription}',
+      title: 'PENALTY: ${failedQuest.penaltyDescription!.trim()}',
       description:
-          'You failed "${failedQuest.title}". The system demands compensation. '
-          'Complete this penalty within 24 hours to avoid further consequences.',
-      xpReward: (failedQuest.xpReward * 0.25).toInt(),
+          'You failed "${failedQuest.title}". Complete this within 24 hours '
+          'to avoid escalation and -$baseXpLoss XP.',
+      xpReward: (failedQuest.xpReward * 0.25).ceil().clamp(10, 1000),
       deadline: DateTime.now().add(const Duration(hours: 24)),
       rarity: QuestRarity.common,
       status: QuestStatus.penalty,
@@ -247,29 +255,52 @@ class QuestProvider extends ChangeNotifier {
     _quests.add(penaltyQuest);
   }
 
-  // ── Hunter Profile ─────────────────────────────────────────
+  /// Centralized XP award path used by Quests, Habits, and Todos.
+  Future<LevelUpResult> awardExternalXp(
+    int xp, {
+    bool shouldNotify = true,
+  }) async {
+    if (xp <= 0) {
+      return LevelUpResult(didLevelUp: false, newLevel: _hunter.level);
+    }
+
+    _hunter.addXp(xp);
+    bool didLevelUp = false;
+    int newLevel = _hunter.level;
+
+    while (_hunter.canLevelUp()) {
+      _hunter.levelUp();
+      didLevelUp = true;
+      newLevel = _hunter.level;
+    }
+
+    _checkAndGrantAchievements();
+    await _storage.saveHunter(_hunter);
+    if (shouldNotify) notifyListeners();
+
+    return LevelUpResult(didLevelUp: didLevelUp, newLevel: newLevel);
+  }
+
   Future<void> updateHunterName(String name) async {
     _hunter.name = name;
-    await _persist();
+    await _storage.saveHunter(_hunter);
     notifyListeners();
   }
 
   Future<void> updateHunterTitle(String? title) async {
     _hunter.title = title;
-    await _persist();
+    await _storage.saveHunter(_hunter);
     notifyListeners();
   }
 
   Future<void> updateProfileImage(String? path) async {
     _hunter.profileImagePath = path;
-    await _persist();
+    await _storage.saveHunter(_hunter);
     notifyListeners();
   }
 
-  // ── Achievements ───────────────────────────────────────────
   void _checkAndGrantAchievements() {
     final existingIds = _hunter.achievements.map((a) => a.id).toSet();
-
     final checks = [
       _AchievementCheck('first_quest', 'First Blood', 'Complete your first quest', '⚔',
           _hunter.totalQuestsCompleted >= 1, 50),
@@ -279,12 +310,14 @@ class QuestProvider extends ChangeNotifier {
           _hunter.totalQuestsCompleted >= 50, 500),
       _AchievementCheck('level_10', 'Awakened', 'Reach Level 10', '✨',
           _hunter.level >= 10, 300),
-      _AchievementCheck('level_25', 'D-Rank Promoted', 'Reach Level 25', '🔵',
+      _AchievementCheck('level_25', 'C-Rank Promoted', 'Reach Level 25', '🔵',
           _hunter.level >= 25, 500),
-      _AchievementCheck('level_50', 'C-Rank Promoted', 'Reach Level 50', '💚',
+      _AchievementCheck('level_50', 'B-Rank Elite', 'Reach Level 50', '🏆',
           _hunter.level >= 50, 1000),
       _AchievementCheck('streak_7', '7-Day Streak', 'Maintain a 7-day streak', '🔥',
           _hunter.streakDays >= 7, 350),
+      _AchievementCheck('penalty_survivor', 'Penalty Survivor', 'Complete a penalty quest', '🛡',
+          _hunter.totalPenaltiesCompleted >= 1, 150),
     ];
 
     for (final check in checks) {
@@ -302,71 +335,37 @@ class QuestProvider extends ChangeNotifier {
     }
   }
 
-  // ── Persist ────────────────────────────────────────────────
   Future<void> _persist() async {
     await _storage.saveHunter(_hunter);
     await _storage.saveQuests(_quests);
   }
 
-  /// Called by HabitProvider to save hunter after XP award
   Future<void> persistHunter() async {
     await _storage.saveHunter(_hunter);
     notifyListeners();
   }
 
-  // ── Default Quest Seeds ────────────────────────────────────
   List<Quest> _defaultQuests() {
     final now = DateTime.now();
     return [
       Quest(
-        title: '⚔ Deep Work Session',
-        description: 'Complete 4 hours of focused deep work. No distractions allowed. The system watches your every move.',
-        xpReward: 500,
-        deadline: DateTime(now.year, now.month, now.day, 23, 59),
-        rarity: QuestRarity.epic,
-        tags: ['FOCUS', 'PRODUCTIVITY'],
-        hasPenalty: true,
-        penaltyXp: 100,
-        penaltyDescription: '2 hour deep work session as reparation',
-      ),
-      Quest(
-        title: '⚡ Morning Exercise',
-        description: 'Complete 45-minute workout. Strength and endurance will be rewarded upon completion.',
+        title: 'Deep Work Session',
+        description: 'Complete 2 hours of focused work without distractions.',
         xpReward: 250,
-        deadline: now.add(const Duration(days: 1)),
+        deadline: DateTime(now.year, now.month, now.day, 23, 59),
         rarity: QuestRarity.rare,
-        tags: ['HEALTH', 'FITNESS'],
+        tags: ['FOCUS'],
         hasPenalty: true,
         penaltyXp: 50,
-        penaltyDescription: '100 pushups within 24 hours',
+        penaltyDescription: '30m extra focus review',
       ),
       Quest(
-        title: '📖 Read 30 Pages',
-        description: 'Read at least 30 pages of any educational material. Knowledge is the greatest weapon.',
-        xpReward: 100,
-        deadline: DateTime(now.year, now.month, now.day, 23, 59),
-        rarity: QuestRarity.common,
-        tags: ['SKILL', 'KNOWLEDGE'],
-        hasPenalty: false,
-      ),
-      Quest(
-        title: '🏆 Shadow Sovereign Challenge',
-        description: 'Complete a 30-day streak of daily tasks. Only the strongest may claim this title.',
-        xpReward: 5000,
-        deadline: now.add(const Duration(days: 30)),
-        rarity: QuestRarity.legendary,
-        tags: ['CHALLENGE', 'STREAK'],
-        hasPenalty: false,
-        unlockLevel: 20,
-      ),
-      Quest(
-        title: '🎯 Build a Side Project',
-        description: 'Work on a personal project with no time pressure. Complete it at your own pace — no deadline, no failure.',
-        xpReward: 1000,
-        deadline: null, // no deadline
+        title: 'Build Something Useful',
+        description: 'Open-ended personal project quest — complete at your own pace.',
+        xpReward: 500,
+        deadline: null,
         rarity: QuestRarity.epic,
-        tags: ['PROJECT', 'SKILL'],
-        hasPenalty: false,
+        tags: ['PROJECT'],
       ),
     ];
   }
@@ -393,5 +392,12 @@ class _AchievementCheck {
   final String id, title, desc, icon;
   final bool condition;
   final int xpBonus;
-  const _AchievementCheck(this.id, this.title, this.desc, this.icon, this.condition, this.xpBonus);
+  const _AchievementCheck(
+    this.id,
+    this.title,
+    this.desc,
+    this.icon,
+    this.condition,
+    this.xpBonus,
+  );
 }

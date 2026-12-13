@@ -1,11 +1,10 @@
-import 'dart:ui';
-
 import 'package:flutter/foundation.dart';
-import '../models/reminder.dart';
-import '../services/storage_service.dart';
+import '../core/theme/app_theme.dart';
+import '../data/models/reminder.dart';
+import '../data/services/csv_storage_service.dart';
 
 class ReminderProvider extends ChangeNotifier {
-  final StorageService _storage = StorageService();
+  final CsvStorageService _storage = CsvStorageService();
 
   List<Reminder> _reminders = [];
   bool _isLoading = true;
@@ -22,10 +21,18 @@ class ReminderProvider extends ChangeNotifier {
   Future<void> init() async {
     _isLoading = true;
     notifyListeners();
-    await _storage.init(); // ensure SharedPreferences is ready regardless of order
+    await _storage.init();
     _reminders = await _storage.loadReminders();
-    if (_reminders.isEmpty) _reminders = _defaults();
+    if (_reminders.isEmpty) {
+      _reminders = _defaults();
+      await _storage.saveReminders(_reminders);
+    }
     _isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> reloadFromStorage() async {
+    _reminders = await _storage.loadReminders();
     notifyListeners();
   }
 
@@ -62,26 +69,19 @@ class ReminderProvider extends ChangeNotifier {
 
   List<Reminder> _defaults() => [
         Reminder(
-          title: 'Drink 2L of water today',
-          note: 'Hydration is not optional. Keep a bottle at your desk.',
+          title: 'Drink water before coffee',
+          note: 'Keep a glass ready in the morning.',
           category: ReminderCategory.health,
           emoji: '💧',
           isPinned: true,
-          color: const Color(0xFF4A9EFF),
+          color: AppColors.primary,
         ),
         Reminder(
-          title: 'No phone first 30 minutes after waking',
-          note: 'Protect your morning mind. Let it wake up on its own terms.',
-          category: ReminderCategory.personal,
-          emoji: '🌅',
-          color: const Color(0xFFF59E0B),
-        ),
-        Reminder(
-          title: 'Review your goals weekly',
-          note: 'Every Sunday — check your progress and adjust.',
+          title: 'Review weekly goals on Sunday',
+          note: 'Check completed quests, streaks, and clear your Inbox.',
           category: ReminderCategory.productivity,
-          emoji: '📊',
-          color: const Color(0xFFA855F7),
+          emoji: '📌',
+          color: AppColors.success,
         ),
       ];
 }

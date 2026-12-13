@@ -1,30 +1,30 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:solo_leveling_system/main.dart';
+import 'package:solo_leveling_system/data/models/quest.dart';
+import 'package:solo_leveling_system/data/models/inbox_item.dart';
+import 'package:solo_leveling_system/data/models/habit.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('Quest JSON & txt export preserve core fields', () {
+    final q = Quest(title: 'Deep Work', xpReward: 200);
+    final decoded = Quest.fromJson(q.toJson());
+    expect(decoded.title, 'Deep Work');
+    expect(decoded.xpReward, 200);
+    expect(q.toTxt(), contains('QUEST: Deep Work'));
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('InboxItem auto-detects URLs', () {
+    final item = InboxItem(content: 'Check this https://instagram.com/p/abc');
+    expect(item.hasLink, true);
+    expect(item.displayLabel, 'Instagram');
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('Habit tracks lastPenaltyDate to avoid duplicate penalties', () {
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    final h = Habit(
+      title: 'Read',
+      hasPenalty: true,
+      lastPenaltyDate: yesterday,
+    );
+    expect(h.wasPenalizedForDay(yesterday), true);
   });
 }
