@@ -29,14 +29,30 @@ void main() {
     expect(h.wasPenalizedForDay(yesterday), true);
   });
 
-  test('SampleDataFactory generates 5 rows per module with sample_ prefix', () {
+  test('SampleDataFactory generates 1L/2E/3R/5C for quests, habits, todos', () {
     final bundle = SampleDataFactory.create();
-    expect(bundle.quests.length, 5);
-    expect(bundle.habits.length, 5);
-    expect(bundle.todos.length, 5);
+    expect(bundle.quests.length, 11);
+    expect(bundle.habits.length, 11);
+    expect(bundle.todos.length, 11);
     expect(bundle.notes.length, 5);
     expect(bundle.reminders.length, 5);
     expect(bundle.inbox.length, 5);
+
+    expect(bundle.quests.where((e) => e.rarity == QuestRarity.legendary).length, 1);
+    expect(bundle.quests.where((e) => e.rarity == QuestRarity.epic).length, 2);
+    expect(bundle.quests.where((e) => e.rarity == QuestRarity.rare).length, 3);
+    expect(bundle.quests.where((e) => e.rarity == QuestRarity.common).length, 5);
+
+    expect(bundle.habits.where((e) => e.rarity == QuestRarity.legendary).length, 1);
+    expect(bundle.habits.where((e) => e.rarity == QuestRarity.epic).length, 2);
+    expect(bundle.habits.where((e) => e.rarity == QuestRarity.rare).length, 3);
+    expect(bundle.habits.where((e) => e.rarity == QuestRarity.common).length, 5);
+
+    expect(bundle.todos.where((e) => e.rarity == QuestRarity.legendary).length, 1);
+    expect(bundle.todos.where((e) => e.rarity == QuestRarity.epic).length, 2);
+    expect(bundle.todos.where((e) => e.rarity == QuestRarity.rare).length, 3);
+    expect(bundle.todos.where((e) => e.rarity == QuestRarity.common).length, 5);
+
     expect(bundle.quests.every((q) => SampleDataFactory.isSampleId(q.id)), true);
   });
 }
